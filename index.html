@@ -580,6 +580,7 @@ function botMove(i,legal){
 function botDecide(kind,i,opts){
   if(kind==='pickcell'){const f=opts.cells;if(opts.purpose==='teleport'){let b=f[0];for(const x of f)if(dist(x.r,x.c)<dist(b.r,b.c))b=x;return b;}return f[Math.floor(Math.random()*f.length)];}
   if(kind==='reorient'){const os=ALL.filter(o=>o.T!=='white');return os[Math.floor(Math.random()*os.length)];}
+  if(kind==='place'){const fs=freeStarts();const os=ALL.filter(o=>o.T!=='white');return {pos:fs[Math.floor(Math.random()*fs.length)],orient:os[Math.floor(Math.random()*os.length)]};}
   if(kind==='color'){const c=opts.colors;return c[Math.floor(Math.random()*c.length)];}
   if(kind==='other'){
     let best=null,bs=-1e9;
@@ -710,9 +711,12 @@ async function exile(i,tok){
     return true;
   }
   p.pos=null;render();await pause(300);
-  const spot=await decide('pickcell',i,{cells:freeStarts(),purpose:'start',prompt:'choose a start square to return to'});
+  /* an exiled player picks both the start square and how the cube sits on it, like at the start of the game */
+  const os=orientsWithTop(p.orient.T);
+  const res=await decide('place',i,{step:'square',top:p.orient.T,spinIdx:Math.max(0,os.findIndex(o=>okey(o)===okey(p.orient))),back:true});
   if(dead(tok))return true;
-  p.pos=spot;note(`${p.name} ${V(p,'goes','go')} back to start square ${numAt(spot.r,spot.c)}.`);render();
+  p.pos=res.pos;p.orient=res.orient;
+  note(`${p.name} ${V(p,'goes','go')} back to start square ${numAt(p.pos.r,p.pos.c)} with ${p.orient.T} on top.`);render();
   return true;
 }
 /* pieces moved by someone else only trigger exile rules */
@@ -979,7 +983,7 @@ function renderPanel(){
   else if(u.mode==='move'){
     h=`<p><b>${name(u.who)}</b>, roll your piece. Tap a marked square or use the arrows. The dot shows your new top color.</p>${dpadHTML(u.who,u.legal,true)}`;
   }else if(u.mode==='place'){
-    if(u.step==='square'||!u.pos){h=`<p><b>${name(u.who)}</b>, choose a gray start square.</p>`;}
+    if(u.step==='square'||!u.pos){h=`<p><b>${name(u.who)}</b>, choose a gray start square${u.back?' to return to':''}.</p>`;}
     else{
       const o=placeOrient(u);
       h=`<p><b>${name(u.who)}</b>, set up your cube on square ${numAt(u.pos.r,u.pos.c)}.</p>
